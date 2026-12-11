@@ -1,0 +1,67 @@
+[
+  {
+    "id": "wan_carrier",
+    "state": {
+      "carrier": "down"
+    },
+    "minimum": {
+      "carrier_changes": 1
+    },
+    "phrases": [
+      "link down"
+    ],
+    "procedure": "Vérifier le câble et le port du pair. Faire confirmer la cause physique avant toute intervention."
+  },
+  {
+    "id": "bgp_peer",
+    "state": {
+      "bgp": "idle"
+    },
+    "minimum": {
+      "bgp_resets": 2
+    },
+    "phrases": [
+      "hold timer expired"
+    ],
+    "procedure": "Comparer la joignabilité du voisin et les temporisations BGP aux valeurs de référence."
+  },
+  {
+    "id": "congestion",
+    "state": {
+      "queue": "dropping"
+    },
+    "minimum": {
+      "utilization_pct": 90
+    },
+    "phrases": [
+      "queue full"
+    ],
+    "procedure": "Comparer les débits et les pertes de la file à la capacité du lien avant de proposer un ajustement."
+  },
+  {
+    "id": "dns_timeout",
+    "state": {
+      "resolver": "timeout"
+    },
+    "minimum": {
+      "dns_timeout_pct": 20
+    },
+    "phrases": [
+      "upstream timed out"
+    ],
+    "procedure": "Comparer la résolution locale et celle du résolveur amont puis vérifier le trajet DNS."
+  },
+  {
+    "id": "mtu_mismatch",
+    "state": {
+      "large_probe": "failed"
+    },
+    "minimum": {
+      "small_probe_success_pct": 99
+    },
+    "phrases": [
+      "fragmentation needed"
+    ],
+    "procedure": "Comparer la MTU des interfaces du trajet et les résultats de sondes de tailles différentes."
+  }
+]

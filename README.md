@@ -1,0 +1,71 @@
+# NetOps — diagnostic d’incidents réseau
+
+Un lien tombe et la session BGP disparaît quelques secondes plus tard. Quel incident examiner en premier ? NetOps classe des hypothèses à partir des observations, cite les preuves et retrouve la procédure correspondante. L’opérateur décide de l’intervention.
+
+~~~mermaid
+flowchart LR
+  A["Métriques, journaux, état"] --> B["API de diagnostic"]
+  B --> C["Corrélation par équipement"]
+  C --> D["Cause probable et procédure"]
+  C --> E["Données insuffisantes ou causes concurrentes"]
+  D --> F["Validation par l’opérateur"]
+~~~
+
+## Essayer le projet
+
+Avec Python 3.12, depuis le dépôt, créer puis activer un environnement virtuel.
+
+~~~bash
+python -m pip install -r requirements.txt
+python -m uvicorn app:app --host 127.0.0.1 --port 8000
+~~~
+
+Ouvrir http://127.0.0.1:8000/docs et envoyer cet exemple à POST /diagnose.
+
+~~~json
+{"device":"edge-lab","state":{"carrier":"down","bgp":"idle"},"metrics":{"carrier_changes":2,"bgp_resets":3},"logs":["WAN link down"]}
+~~~
+
+Le lien physique dispose de trois sources concordantes et BGP de deux. La réponse propose wan_carrier, cite les observations et recommande de vérifier le port du pair. Le classement compte les **types de sources distincts**. Plusieurs copies d’un même journal comptent pour une seule source. Deux hypothèses à égalité restent visibles. Une source isolée donne un diagnostic insuffisant.
+
+## Données et limites
+
+Fournir un instantané concernant un équipement et une même fenêtre d’observation. Les compteurs de changements et réinitialisations sont les deltas sur cette fenêtre. Les pourcentages sont exprimés de 0 à 100. Le catalogue [runbooks.json](runbooks.json) définit les champs, les seuils, les messages reconnus et la procédure pour chaque famille de panne. Les messages d’autres formats demandent une normalisation en amont.
+
+## Explication facultative par modèle local
+
+Avec Ollama déjà configuré sur la machine du serveur API, définir NETOPS_MODEL au nom du modèle installé et appeler POST /diagnose?narrative=true. Le modèle reçoit les preuves sélectionnées pour en rédiger un résumé. Le classement et la procédure restent déterministes. Si le modèle est indisponible, model_summary vaut null et le diagnostic reste accessible. Le service ne se connecte à aucun routeur pour modifier sa configuration.
+
+## Rejouer les tests
+
+~~~bash
+python evaluate.py
+~~~
+
+Le test démarre une API locale temporaire, envoie les [15 scénarios synthétiques](scenarios.json) par HTTP et vérifie les résultats attendus. Ils couvrent cinq familles de panne, les observations insuffisantes et les causes concurrentes. Ce test de régression ne mesure ni la précision sur de nouveaux incidents ni le gain de temps d’un opérateur.
+
+## Docker
+
+~~~bash
+docker build -t netops .
+docker run --rm -p 127.0.0.1:8000:8000 netops
+~~~
+
+Le mode standard fonctionne hors ligne après installation des dépendances. Le serveur Ollama facultatif doit être accessible depuis la boucle locale du processus API.
+## Observer une vraie perte de lien dans un labo isolé
+
+Sous Linux ou WSL2 avec iproute2 et les droits de création de namespaces, le scénario suivant crée deux interfaces virtuelles dans un namespace temporaire. Il désactive le pair, lit la porteuse et la variation du compteur du noyau, puis supprime le namespace. L’API doit être joignable depuis le terminal qui exécute curl.
+
+~~~bash
+sudo bash lab/link-loss.sh | curl --fail-with-body -sS -H 'Content-Type: application/json' --data-binary @- http://127.0.0.1:8000/diagnose
+~~~
+
+Résultat attendu : wan_carrier avec les deux observations mesurées. La porteuse et son compteur proviennent du même noyau et ne constituent pas deux confirmations indépendantes.
+
+## Importer des observations Prometheus et Loki
+
+Le convertisseur accepte la réponse JSON d’une requête instantanée Prometheus (vector), celle d’une requête Loki (streams) et un état horodaté de l’équipement, par exemple `{"device":"edge1","timestamp":1700000050,"state":{"carrier":"down"}}`. Utiliser le label device sur chaque série et flux, et une série agrégée par métrique et équipement, par exemple netops_carrier_changes. Pour un compteur cumulatif, exporter sa variation sur la fenêtre via une règle d’enregistrement. Les bornes sont en secondes Unix. Le convertisseur filtre les observations par équipement et fenêtre, puis conserve les 64 derniers messages.
+
+~~~bash
+python monitoring.py edge1 1700000000 1700000060 prom.json loki.json state.json
+~~~

@@ -1,0 +1,215 @@
+[
+  {
+    "name": "carrier lost",
+    "cause": "wan_carrier",
+    "status": "probable",
+    "snapshot": {
+      "metrics": {
+        "carrier_changes": 1
+      },
+      "state": {
+        "carrier": "down"
+      },
+      "logs": []
+    }
+  },
+  {
+    "name": "flapping uplink",
+    "cause": "wan_carrier",
+    "status": "probable",
+    "snapshot": {
+      "metrics": {
+        "carrier_changes": 9
+      },
+      "state": {},
+      "logs": [
+        "eth0: link down"
+      ]
+    }
+  },
+  {
+    "name": "BGP adjacency lost",
+    "cause": "bgp_peer",
+    "status": "probable",
+    "snapshot": {
+      "metrics": {
+        "bgp_resets": 4
+      },
+      "state": {
+        "bgp": "idle"
+      },
+      "logs": []
+    }
+  },
+  {
+    "name": "BGP timer",
+    "cause": "bgp_peer",
+    "status": "probable",
+    "snapshot": {
+      "metrics": {},
+      "state": {
+        "bgp": "idle"
+      },
+      "logs": [
+        "neighbor: Hold Timer Expired"
+      ]
+    }
+  },
+  {
+    "name": "saturated egress",
+    "cause": "congestion",
+    "status": "probable",
+    "snapshot": {
+      "metrics": {
+        "utilization_pct": 96
+      },
+      "state": {
+        "queue": "dropping"
+      },
+      "logs": []
+    }
+  },
+  {
+    "name": "saturated boundary",
+    "cause": "congestion",
+    "status": "probable",
+    "snapshot": {
+      "metrics": {
+        "utilization_pct": 90
+      },
+      "state": {},
+      "logs": [
+        "egress queue full"
+      ]
+    }
+  },
+  {
+    "name": "resolver unreachable",
+    "cause": "dns_timeout",
+    "status": "probable",
+    "snapshot": {
+      "metrics": {
+        "dns_timeout_pct": 35
+      },
+      "state": {
+        "resolver": "timeout"
+      },
+      "logs": []
+    }
+  },
+  {
+    "name": "DNS logs only with state",
+    "cause": "dns_timeout",
+    "status": "probable",
+    "snapshot": {
+      "metrics": {},
+      "state": {
+        "resolver": "timeout"
+      },
+      "logs": [
+        "DNS upstream timed out"
+      ]
+    }
+  },
+  {
+    "name": "large packets fail",
+    "cause": "mtu_mismatch",
+    "status": "probable",
+    "snapshot": {
+      "metrics": {
+        "small_probe_success_pct": 100
+      },
+      "state": {
+        "large_probe": "failed"
+      },
+      "logs": []
+    }
+  },
+  {
+    "name": "packet too large",
+    "cause": "mtu_mismatch",
+    "status": "probable",
+    "snapshot": {
+      "metrics": {},
+      "state": {
+        "large_probe": "failed"
+      },
+      "logs": [
+        "icmp: fragmentation needed"
+      ]
+    }
+  },
+  {
+    "name": "healthy",
+    "cause": null,
+    "status": "insufficient",
+    "snapshot": {
+      "metrics": {
+        "utilization_pct": 18
+      },
+      "state": {
+        "carrier": "up"
+      },
+      "logs": []
+    }
+  },
+  {
+    "name": "isolated high load",
+    "cause": null,
+    "status": "insufficient",
+    "snapshot": {
+      "metrics": {
+        "utilization_pct": 99
+      },
+      "state": {},
+      "logs": []
+    }
+  },
+  {
+    "name": "duplicate log messages",
+    "cause": null,
+    "status": "insufficient",
+    "snapshot": {
+      "metrics": {},
+      "state": {},
+      "logs": [
+        "link down",
+        "link down"
+      ]
+    }
+  },
+  {
+    "name": "competing causes",
+    "cause": null,
+    "status": "ambiguous",
+    "snapshot": {
+      "metrics": {
+        "utilization_pct": 99,
+        "carrier_changes": 1
+      },
+      "state": {
+        "queue": "dropping",
+        "carrier": "down"
+      },
+      "logs": []
+    }
+  },
+  {
+    "name": "three sources outweigh two",
+    "cause": "wan_carrier",
+    "status": "probable",
+    "snapshot": {
+      "metrics": {
+        "carrier_changes": 2,
+        "bgp_resets": 3
+      },
+      "state": {
+        "carrier": "down",
+        "bgp": "idle"
+      },
+      "logs": [
+        "WAN link down"
+      ]
+    }
+  }
+]

@@ -47,7 +47,7 @@ Le test démarre une API locale temporaire, envoie les [20 scénarios synthétiq
 ## Docker
 
 ~~~bash
-docker build -t netops .
+docker build --platform linux/amd64 -t netops .
 docker run --rm -p 127.0.0.1:8000:8000 netops
 ~~~
 
@@ -67,6 +67,7 @@ Résultat attendu : wan_carrier avec les deux observations mesurées. La porte
 Le convertisseur accepte la réponse JSON d’une requête instantanée Prometheus (vector), celle d’une requête Loki (streams) et un état horodaté de l’équipement, par exemple `{"device":"edge1","timestamp":1700000050,"state":{"carrier":"down"}}`. Utiliser le label device sur chaque série et flux, et une série agrégée par métrique et équipement, par exemple netops_carrier_changes. Pour un compteur cumulatif, exporter sa variation sur la fenêtre via une règle d’enregistrement. Les bornes sont en secondes Unix. Le convertisseur filtre les observations par équipement et fenêtre, puis conserve les 64 derniers messages.
 
 ~~~bash
+# Utiliser des fichiers JSON situés dans le dossier courant ou ses sous-dossiers.
 python monitoring.py edge1 1700000000 1700000060 prom.json loki.json state.json
 ~~~
 

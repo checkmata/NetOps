@@ -18,6 +18,8 @@ jobs:
       - run: python -m pip check
       - run: python -m unittest discover -v
       - run: python evaluate.py
+      - run: docker build -t netops-test .
+      - run: docker run --rm netops-test python -c 'import app'
       - run: docker compose config --quiet
       - run: ansible-playbook -i localhost, lab/recover.yml --syntax-check
       - name: Check that no approval means no change

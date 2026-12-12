@@ -7,7 +7,10 @@ trap 'ip netns del "$ns"' EXIT
 ip -n "$ns" link add sensor0 type veth peer name peer0
 ip -n "$ns" link set sensor0 up
 ip -n "$ns" link set peer0 up
-read_stat() { ip netns exec "$ns" cat "/sys/class/net/sensor0/$1"; }
+read_stat() {
+    local field="$1"
+    ip netns exec "$ns" cat "/sys/class/net/sensor0/$field"
+}
 [[ $(read_stat carrier) == 1 ]]
 before=$(read_stat carrier_changes)
 ip -n "$ns" link set peer0 down

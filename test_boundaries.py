@@ -46,3 +46,16 @@ class LabBoundaries(unittest.TestCase):
             call("http://127.0.0.1:8000/diagnose", b"{}")
         client.request.assert_called_once()
         client.close.assert_called_once()
+
+class ExportTests(unittest.TestCase):
+    def test_local_json(self):
+        from monitoring import read_export
+        from pathlib import Path
+        self.assertIsInstance(read_export(Path("runbooks.json")), list)
+
+    def test_outside_or_invalid(self):
+        from monitoring import read_export
+        from pathlib import Path
+        for path in [Path("../state.json"), Path("runbooks.json").resolve(), Path("app.py")]:
+            with self.assertRaises(ValueError):
+                read_export(path)

@@ -8,11 +8,18 @@ from app import BOOKS, Snapshot
 METRICS = {name for book in BOOKS for name in book["minimum"]}
 
 
-def merge(device, start, end, prom, loki, state):
-    if end < start or end - start > 3600:
-        raise ValueError("Expected a window of at most one hour")
+def read_export(path):
+    root = Path.cwd().resolve()
+    if path.is_absolute() or ".." in path.parts or path.suffix != ".json":
+        raise ValueError("Expected a relative JSON export")
+    resolved = (root / path).resolve(strict=True)
+    if not resolved.is_relative_to(root) or not resolved.is_file() or resolved.suffix != ".json":
+        raise ValueError("Export outside the working directory")
+    return json.loads(resolved.read_text(encoding="utf-8-sig"))
+
+
+def collect_metrics(device, start, end, prom):
     metrics = {}
-    logs = []
     if prom["status"] != "success" or prom["data"]["resultType"] != "vector":
         raise ValueError("Expected a successful Prometheus instant vector")
     for row in prom["data"]["result"]:
@@ -23,6 +30,14 @@ def merge(device, start, end, prom, loki, state):
             if name in metrics:
                 raise ValueError(f"Aggregate {name} to one series per device before export")
             metrics[name] = float(value)
+    return metrics
+
+
+def merge(device, start, end, prom, loki, state):
+    if end < start or end - start > 3600:
+        raise ValueError("Expected a window of at most one hour")
+    metrics = collect_metrics(device, start, end, prom)
+    logs = []
     if loki["status"] != "success" or loki["data"]["resultType"] != "streams":
         raise ValueError("Expected a successful Loki streams response")
     for stream in loki["data"]["result"]:
@@ -43,5 +58,5 @@ if __name__ == "__main__":
     for source in ("prometheus", "loki", "state"):
         parser.add_argument(source, type=Path)
     args = parser.parse_args()
-    documents = [json.loads(path.read_text()) for path in (args.prometheus, args.loki, args.state)]
+    documents = [read_export(path) for path in (args.prometheus, args.loki, args.state)]
     print(merge(args.device, args.start, args.end, *documents).model_dump_json())

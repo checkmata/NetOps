@@ -88,7 +88,7 @@ sudo "$(command -v ansible-playbook)" -i localhost, lab/recover.yml -e approved_
 
 GitHub Actions vérifie les tests Python, les scénarios HTTP, la configuration Compose, la syntaxe Ansible et le refus sans confirmation. L’exercice privilégié reste local.
 
-## V3 — Suivre un incident et examiner une correction
+## Suivre un incident et examiner une correction
 
 Démarrer la pile avec `docker compose up -d`, puis lancer la démonstration VitalStream décrite plus bas avec `--services --verify`. Ouvrir [Grafana en lecture seule](http://127.0.0.1:3300/d/netops-live). Après la démonstration, lancer `python observability/check_dashboard.py` pour interroger les quatre panneaux via Grafana. Le tableau regroupe les désactivations observées sur 30 minutes, la route active à chaque phase et les sessions BGP. Les journaux affichent les événements les plus récents en premier. Le compteur porte sur les exécutions du laboratoire, y compris les relectures. Sans données, vérifier la collecte avant de conclure à un fonctionnement normal.
 
@@ -106,7 +106,7 @@ Le statut `pending` donne le contrôle préalable, l’action proposée, la vér
 
 Pour une route manquante, utiliser `state.route = "absent"` et `metrics.missing_expected_prefixes = 1`. Les cas IPsec et route manquante sont testés sur données synthétiques. La démonstration en direct observe la bascule du lien primaire. Exécuter `python -m unittest` pour vérifier les procédures et le client de supervision.
 
-## V2 — Observer un basculement VitalStream en direct
+## Observer un basculement VitalStream en direct
 
 Le collecteur Linux lit le statut administratif de l’interface primaire, la route du préfixe distant et les deux sessions BGP via le socket de contrôle BIRD en mode lecture seule. Dès qu’il observe le passage du chemin primaire au secours, NetOps transmet le diagnostic à la sortie standard. Les journaux envoyés à Loki sont les lignes BIRD échantillonnées par le collecteur. Le compteur mesure les transitions administratives observées entre deux émissions. Les observations du même équipement ne constituent pas des preuves indépendantes.
 

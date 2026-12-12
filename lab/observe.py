@@ -12,7 +12,7 @@ def output(*args):
 
 
 def bird_socket(namespace):
-    for pid in output("ip", "netns", "pids", namespace).split():
+    for pid in output("/usr/sbin/ip", "netns", "pids", namespace).split():
         try:
             args = Path(f"/proc/{int(pid)}/cmdline").read_bytes().decode().split("\0")
             if Path(args[0]).name == "bird" and "-s" in args:
@@ -23,8 +23,8 @@ def bird_socket(namespace):
 
 
 def sample(namespace, control):
-    links = json.loads(output("ip", "-n", namespace, "-j", "link", "show", "dev", "primary"))
-    protocols = output("birdc", "-r", "-s", control, "show", "protocols")
+    links = json.loads(output("/usr/sbin/ip", "-n", namespace, "-j", "link", "show", "dev", "primary"))
+    protocols = output("/usr/sbin/birdc", "-r", "-s", control, "show", "protocols")
     peers = {}
     peer_lines = []
     for line in protocols.splitlines():
@@ -32,7 +32,7 @@ def sample(namespace, control):
         if len(fields) >= 5 and fields[0] in ("primary", "backup") and fields[1] == "BGP":
             peer_lines.append(line.strip())
             peers[fields[0]] = fields[5] if len(fields) > 5 else fields[3]
-    routes = json.loads(output("ip", "-n", namespace, "-j", "route", "show", "10.20.1.0/24"))
+    routes = json.loads(output("/usr/sbin/ip", "-n", namespace, "-j", "route", "show", "10.20.1.0/24"))
     return {"admin": "up" if "UP" in links[0]["flags"] else "down",
             "primary_bgp": peers.get("primary", "unknown"),
             "backup_bgp": peers.get("backup", "unknown"),

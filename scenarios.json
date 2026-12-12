@@ -211,5 +211,80 @@
         "WAN link down"
       ]
     }
+  },
+  {
+    "name": "IPsec child negotiation",
+    "cause": "ipsec_sa_down",
+    "status": "probable",
+    "snapshot": {
+      "device": "edge-lab",
+      "state": {
+        "child_sa": "down"
+      },
+      "metrics": {
+        "child_sa_failures": 1
+      },
+      "logs": []
+    }
+  },
+  {
+    "name": "missing expected prefix",
+    "cause": "missing_route",
+    "status": "probable",
+    "snapshot": {
+      "device": "edge-lab",
+      "state": {
+        "route": "absent"
+      },
+      "metrics": {
+        "missing_expected_prefixes": 1
+      },
+      "logs": []
+    }
+  },
+  {
+    "name": "route absence alone",
+    "cause": null,
+    "status": "insufficient",
+    "snapshot": {
+      "device": "edge-lab",
+      "state": {
+        "route": "absent"
+      },
+      "metrics": {},
+      "logs": []
+    }
+  },
+  {
+    "name": "concurrent failures",
+    "cause": null,
+    "status": "ambiguous",
+    "snapshot": {
+      "device": "edge-lab",
+      "state": {
+        "child_sa": "down",
+        "route": "absent"
+      },
+      "metrics": {
+        "child_sa_failures": 1,
+        "missing_expected_prefixes": 1
+      },
+      "logs": []
+    }
+  },
+  {
+    "name": "primary disabled",
+    "cause": "primary_admin_down",
+    "status": "probable",
+    "snapshot": {
+      "device": "edge-lab",
+      "state": {
+        "admin": "down"
+      },
+      "metrics": {
+        "admin_down_events": 1
+      },
+      "logs": []
+    }
   }
 ]

@@ -42,7 +42,7 @@ Avec Ollama déjà configuré sur la machine du serveur API, définir NETOPS_MOD
 python evaluate.py
 ~~~
 
-Le test démarre une API locale temporaire, envoie les [15 scénarios synthétiques](scenarios.json) par HTTP et vérifie les résultats attendus. Ils couvrent cinq familles de panne, les observations insuffisantes et les causes concurrentes. Ce test de régression ne mesure ni la précision sur de nouveaux incidents ni le gain de temps d’un opérateur.
+Le test démarre une API locale temporaire, envoie les [20 scénarios synthétiques](scenarios.json) par HTTP et vérifie les résultats attendus. Ils couvrent huit familles de panne, les observations insuffisantes et les causes concurrentes. Ce test de régression ne mesure ni la précision sur de nouveaux incidents ni le gain de temps d’un opérateur.
 
 ## Docker
 
@@ -69,6 +69,24 @@ Le convertisseur accepte la réponse JSON d’une requête instantanée Promethe
 ~~~bash
 python monitoring.py edge1 1700000000 1700000060 prom.json loki.json state.json
 ~~~
+
+## V3 — Suivre un incident et examiner une correction
+
+Démarrer la pile avec `docker compose up -d`, puis lancer la démonstration VitalStream décrite plus bas avec `--services --verify`. Ouvrir [Grafana en lecture seule](http://127.0.0.1:3300/d/netops-live). Après la démonstration, lancer `python observability/check_dashboard.py` pour interroger les trois panneaux via Grafana. Le tableau regroupe les désactivations observées sur 30 minutes, la route active à chaque phase et les sessions BGP. Les journaux affichent les événements les plus récents en premier. Le compteur porte sur les exécutions du laboratoire, y compris les relectures. Sans données, vérifier la collecte avant de conclure à un fonctionnement normal.
+
+Grafana autorise la consultation anonyme sur la boucle locale. Réserver cette pile à un laboratoire local avec des données de démonstration. Éviter de publier les ports ou de monter un proxy public.
+
+### Examiner un incident IPsec
+
+Depuis la documentation interactive de l’API, envoyer cette requête à `POST /review`.
+
+~~~json
+{"snapshot":{"device":"edge-lab","state":{"child_sa":"down"},"metrics":{"child_sa_failures":1}}}
+~~~
+
+Le statut `pending` donne le contrôle préalable, l’action proposée, la vérification et le retour arrière. Après examen, ajouter `"approved_cause":"ipsec_sa_down"` au même niveau que `snapshot`. L’API recalcule le diagnostic et renvoie `confirmed` si la cause correspond. Une cause différente, ambiguë ou insuffisamment étayée donne `blocked`. Cette confirmation déclarative reste sans stockage, authentification ni exécution sur les équipements.
+
+Pour une route manquante, utiliser `state.route = "absent"` et `metrics.missing_expected_prefixes = 1`. Les cas IPsec et route manquante sont testés sur données synthétiques. La démonstration en direct observe la bascule du lien primaire. Exécuter `python -m unittest` pour vérifier les procédures et le client de supervision.
 
 ## V2 — Observer un basculement VitalStream en direct
 

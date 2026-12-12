@@ -66,6 +66,12 @@ def main():
         event = json.loads(line)
         snapshot = from_services(event, run) if args.services else event["snapshot"]
         result = call(f"http://127.0.0.1:{args.api_port}/diagnose", json.dumps(snapshot).encode())
+        if args.services:
+            labels = {"device": snapshot["device"], "run": run, "phase": event["phase"], "source": "netops"}
+            line = " | ".join([event["phase"], snapshot["state"]["route"], result["status"],
+                               result["cause"] or "aucune cause retenue"])
+            stream = {"stream": labels, "values": [[str(time.time_ns()), line]]}
+            call(LOKI + "/loki/api/v1/push", json.dumps({"streams": [stream]}).encode())
         print(json.dumps({"phase":event["phase"], "observed_at":event["timestamp"],
                           "snapshot":snapshot, "diagnosis":result}, ensure_ascii=True), flush=True)
         phases.append((event["phase"], result["cause"]))

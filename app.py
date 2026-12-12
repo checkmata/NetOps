@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field
 
-app = FastAPI(title="NetOps", version="2.0")
+app = FastAPI(title="NetOps", version="3.0")
 BOOKS = json.loads(Path(__file__).with_name("runbooks.json").read_text(encoding="utf-8-sig"))
 
 
@@ -72,3 +72,38 @@ def diagnose(snapshot: Snapshot, narrative: bool = False):
     elif leaders:
         result.update(status="ambiguous", alternatives=[{"cause": b["id"], "evidence": h} for _, b, h in leaders])
     return result
+
+
+class Review(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    snapshot: Snapshot
+    approved_cause: str | None = None
+
+
+@app.post("/review")
+def review(request: Review):
+    """Prepare a manual change plan. No network access or device writes."""
+    result = diagnose(request.snapshot)
+    cause = result["cause"]
+    plan = {"device": result["device"], "cause": cause, "check": result["procedure"],
+            "decision": "blocked", "executed": False}
+    if not cause:
+        return plan
+    if request.approved_cause is None:
+        return {**plan, "decision": "pending", "proposal": PLANS[cause]}
+    if request.approved_cause != cause:
+        return plan
+    return {**plan, "decision": "confirmed", "proposal": PLANS[cause]}
+
+
+PLANS = {
+    "ipsec_sa_down": ["Aligner les paramètres divergents sur la configuration approuvée.", "Vérifier la CHILD_SA et le trafic chiffré.", "Restaurer les paramètres précédents des deux pairs."],
+    "missing_route": ["Rétablir la politique approuvée du préfixe.", "Vérifier le prochain saut et les autres préfixes.", "Restaurer la politique précédente."],
+    "bgp_peer": ["Rétablir les paramètres validés du voisin.", "Contrôler la session Established et les routes reçues.", "Restaurer la configuration précédente du voisin."],
+    "primary_admin_down": ["Après confirmation de fin de maintenance, réactiver le lien primaire.", "Vérifier les deux sessions BGP et le retour de la route primaire.", "Revenir au secours si le lien est instable."],
+    "wan_carrier": ["Faire remplacer le câble défectueux.", "Contrôler la stabilité du lien et les erreurs.", "Revenir au chemin de secours."],
+    "congestion": ["Appliquer le profil QoS validé.", "Comparer les pertes et la latence à charge équivalente.", "Restaurer le profil précédent."],
+    "dns_timeout": ["Basculer vers le résolveur de secours approuvé.", "Tester les zones internes et externes.", "Restaurer le résolveur initial."],
+    "mtu_mismatch": ["Appliquer la MTU validée pour le trajet.", "Vérifier les paquets de grande taille.", "Restaurer la MTU précédente."],
+}
+PLANS = {key: dict(zip(("action", "verify", "rollback"), steps)) for key, steps in PLANS.items()}

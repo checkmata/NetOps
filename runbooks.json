@@ -76,5 +76,31 @@
       "primary administratively down"
     ],
     "procedure": "Vérifier si la désactivation de l’interface primaire était planifiée. Contrôler le routage via le voisin de secours avant de demander le rétablissement."
+  },
+  {
+    "id": "ipsec_sa_down",
+    "state": {
+      "child_sa": "down"
+    },
+    "minimum": {
+      "child_sa_failures": 1
+    },
+    "phrases": [
+      "CHILD_SA negotiation failed"
+    ],
+    "procedure": "Confirmer que le tunnel est attendu et vérifier les sélecteurs et propositions des deux pairs."
+  },
+  {
+    "id": "missing_route",
+    "state": {
+      "route": "absent"
+    },
+    "minimum": {
+      "missing_expected_prefixes": 1
+    },
+    "phrases": [
+      "expected prefix missing"
+    ],
+    "procedure": "Comparer le préfixe attendu aux routes reçues, à la politique d’import et à la table de transfert."
   }
 ]

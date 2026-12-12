@@ -1,6 +1,5 @@
 import unittest
 import stat
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -23,7 +22,7 @@ class LabBoundaries(unittest.TestCase):
     @patch("lab.observe.tempfile.gettempdir", return_value="/run")
     @patch("lab.observe.Path.lstat")
     def test_private_runtime(self, lstat, tempdir):
-        path = str(Path("/run/tmp.ABCDef1234/hospital.ctl"))
+        path = "/run/tmp.ABCDef1234/hospital.ctl"
         for owner, mode in [(1, 0o700), (0, 0o777), (0, 0o755)]:
             lstat.return_value = SimpleNamespace(st_uid=owner, st_mode=stat.S_IFDIR | mode)
             with self.assertRaises(ValueError):

@@ -2,7 +2,7 @@
 # Run the standard VitalStream Linux scenario and observe only its namespace.
 set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
-export TMPDIR=/run
+umask 077
 src=${1:?Supply the VitalStream checkout path}
 script=$(realpath "$src/lab/bgp-failover.sh")
 observer=$(realpath "$(dirname "$0")/observe.py")

@@ -21,18 +21,17 @@ def checked_namespace(value):
 
 
 def checked_socket(value):
-    path = Path(value)
     root = Path(tempfile.gettempdir())
-    if path.parent.parent != root or path.name != "hospital.ctl":
+    match = re.fullmatch(re.escape(root.as_posix()) + r"/(tmp\.[A-Za-z0-9]{10})/hospital\.ctl", value)
+    if not match:
         raise ValueError("Unexpected BIRD socket location")
-    if not re.fullmatch(r"tmp\.[A-Za-z0-9]{10}", path.parent.name):
-        raise ValueError("Unexpected BIRD runtime name")
+    path = root / match.group(1) / "hospital.ctl"
     folder = path.parent.lstat()
     if not stat.S_ISDIR(folder.st_mode) or folder.st_uid != 0 or folder.st_mode & 0o077:
         raise ValueError("Unsafe BIRD directory")
     if not stat.S_ISSOCK(path.lstat().st_mode):
         raise ValueError("Expected a Unix socket")
-    return str(path)
+    return path.as_posix()
 
 
 def output(*args):
@@ -40,12 +39,16 @@ def output(*args):
 
 
 def bird_socket(namespace):
-    for pid in output(IP, "netns", "pids", namespace).split():
+    pids = {int(pid) for pid in output(IP, "netns", "pids", namespace).split()}
+    for directory in Path(tempfile.gettempdir()).glob("tmp.??????????"):
+        if not re.fullmatch(r"tmp\.[A-Za-z0-9]{10}", directory.name):
+            continue
         try:
-            args = Path(f"/proc/{int(pid)}/cmdline").read_bytes().decode().split("\0")
-            if Path(args[0]).name == "bird" and "-s" in args[:-1]:
-                return checked_socket(args[args.index("-s") + 1])
-        except (FileNotFoundError, ProcessLookupError):
+            socket = checked_socket((directory / "hospital.ctl").as_posix())
+            pidfile = directory / "hospital.pid"
+            if stat.S_ISREG(pidfile.lstat().st_mode) and int(pidfile.read_text()) in pids:
+                return socket
+        except (FileNotFoundError, NotADirectoryError, ValueError):
             continue
     return None
 

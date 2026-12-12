@@ -54,6 +54,17 @@ def from_services(event, run):
         call(group, method="DELETE")
 
 
+def recovery(events):
+    """Summarize one complete run using observation time, not ingestion latency."""
+    if [e[:2] for e in events] != [("baseline", None), ("failover", "primary_admin_down"), ("restored", None)]:
+        return None
+    first, start, end = [e[2] for e in events]
+    if not 0 < first <= start < end:
+        raise ValueError("Invalid observation times")
+    return {"cause": events[1][1], "started_at": start, "restored_at": end,
+            "duration_seconds": round(end - start, 3)}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--services", action="store_true", help="Round-trip metrics and events through the local stack")
@@ -74,9 +85,14 @@ def main():
             call(LOKI + "/loki/api/v1/push", json.dumps({"streams": [stream]}).encode())
         print(json.dumps({"phase":event["phase"], "observed_at":event["timestamp"],
                           "snapshot":snapshot, "diagnosis":result}, ensure_ascii=True), flush=True)
-        phases.append((event["phase"], result["cause"]))
-    if args.verify and phases != [("baseline", None), ("failover", "primary_admin_down"), ("restored", None)]:
+        phases.append((event["phase"], result["cause"], event["timestamp"]))
+    summary = recovery(phases)
+    if args.verify and summary is None:
         raise RuntimeError(f"Incomplete or unexpected diagnosis sequence: {phases}")
+    if summary and args.services:
+        stream = {"stream": {"source": "recovery", "device": "hospital-edge", "run": run},
+                  "values": [[str(time.time_ns()), json.dumps(summary)]]}
+        call(LOKI + "/loki/api/v1/push", json.dumps({"streams": [stream]}).encode())
 
 
 if __name__ == "__main__":

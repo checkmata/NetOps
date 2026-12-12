@@ -1,0 +1,54 @@
+---
+- name: Rehearse primary link recovery on a disposable Linux interface
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Require explicit lab approval before any change
+      ansible.builtin.assert:
+        that:
+          - (approved_cause | default('')) == 'primary_admin_down'
+          - not ansible_check_mode
+        fail_msg: "Lab only. Confirm primary_admin_down to run this rehearsal."
+
+    - name: Allocate a unique lab name
+      ansible.builtin.set_fact:
+        lab_ns: "netops-{{ lookup('ansible.builtin.pipe', 'cat /proc/sys/kernel/random/uuid') }}"
+
+    - name: Create an empty namespace
+      ansible.builtin.command: "ip netns add {{ lab_ns }}"
+      changed_when: true
+
+    - name: Exercise recovery
+      block:
+        - name: Create an isolated primary interface initially down
+          ansible.builtin.command: "ip -n {{ lab_ns }} link add primary type dummy"
+          changed_when: true
+
+        - name: Inspect the interface
+          ansible.builtin.command: "ip -n {{ lab_ns }} -j link show dev primary"
+          register: before
+          changed_when: false
+
+        - name: Check the expected fault
+          ansible.builtin.assert:
+            that:
+              - "'UP' not in (before.stdout | from_json)[0].flags"
+
+        - name: Restore the approved interface
+          ansible.builtin.command: "ip -n {{ lab_ns }} link set dev primary up"
+          changed_when: true
+
+        - name: Read the resulting state
+          ansible.builtin.command: "ip -n {{ lab_ns }} -j link show dev primary"
+          register: after
+          changed_when: false
+
+        - name: Verify administrative recovery
+          ansible.builtin.assert:
+            that:
+              - "'UP' in (after.stdout | from_json)[0].flags"
+      always:
+        - name: Remove only the namespace created by this rehearsal
+          ansible.builtin.command: "ip netns del {{ lab_ns }}"
+          changed_when: true

@@ -70,9 +70,27 @@ Le convertisseur accepte la réponse JSON d’une requête instantanée Promethe
 python monitoring.py edge1 1700000000 1700000060 prom.json loki.json state.json
 ~~~
 
+## V4 — Historique et exercice de rétablissement
+
+Avec `--services`, chaque séquence complète écrit dans Loki un événement de rétablissement. Le quatrième panneau Grafana affiche la durée entre la première observation de la route de secours et le retour observé de la route principale. Cette durée inclut le temps passé sur le secours. Elle ne mesure ni une interruption de service ni le temps de convergence BGP. L’historique dépend de la conservation des données Loki. Utiliser `docker compose stop` pour conserver les conteneurs.
+
+### Exercice Ansible isolé
+
+Après examen du plan `primary_admin_down` dans `/review`, l’opérateur peut confirmer séparément un exercice local. L’API ne lance jamais Ansible. Le playbook crée un espace réseau Linux temporaire, vérifie que son interface fictive est désactivée, la réactive et contrôle le drapeau UP avant de supprimer cet espace. Il ne modifie aucun équipement VitalStream. La confirmation est un paramètre explicite, sans authentification ni liaison cryptographique à la revue.
+
+Sur Linux ou WSL avec Python 3.12, iproute2 et les droits nécessaires aux espaces réseau, depuis la racine du dépôt, utiliser un environnement virtuel activé et de confiance.
+
+~~~bash
+python -m pip install 'ansible-core>=2.18,<2.20'
+ansible-playbook -i localhost, lab/recover.yml --syntax-check
+sudo "$(command -v ansible-playbook)" -i localhost, lab/recover.yml -e approved_cause=primary_admin_down
+~~~
+
+GitHub Actions vérifie les tests Python, les scénarios HTTP, la configuration Compose, la syntaxe Ansible et le refus sans confirmation. L’exercice privilégié reste local.
+
 ## V3 — Suivre un incident et examiner une correction
 
-Démarrer la pile avec `docker compose up -d`, puis lancer la démonstration VitalStream décrite plus bas avec `--services --verify`. Ouvrir [Grafana en lecture seule](http://127.0.0.1:3300/d/netops-live). Après la démonstration, lancer `python observability/check_dashboard.py` pour interroger les trois panneaux via Grafana. Le tableau regroupe les désactivations observées sur 30 minutes, la route active à chaque phase et les sessions BGP. Les journaux affichent les événements les plus récents en premier. Le compteur porte sur les exécutions du laboratoire, y compris les relectures. Sans données, vérifier la collecte avant de conclure à un fonctionnement normal.
+Démarrer la pile avec `docker compose up -d`, puis lancer la démonstration VitalStream décrite plus bas avec `--services --verify`. Ouvrir [Grafana en lecture seule](http://127.0.0.1:3300/d/netops-live). Après la démonstration, lancer `python observability/check_dashboard.py` pour interroger les quatre panneaux via Grafana. Le tableau regroupe les désactivations observées sur 30 minutes, la route active à chaque phase et les sessions BGP. Les journaux affichent les événements les plus récents en premier. Le compteur porte sur les exécutions du laboratoire, y compris les relectures. Sans données, vérifier la collecte avant de conclure à un fonctionnement normal.
 
 Grafana autorise la consultation anonyme sur la boucle locale. Réserver cette pile à un laboratoire local avec des données de démonstration. Éviter de publier les ports ou de monter un proxy public.
 

@@ -11,7 +11,7 @@ def get(path):
 
 def main():
     panels = get("dashboards/uid/netops-live")["dashboard"]["panels"]
-    assert {p["id"] for p in panels} == {1, 2, 3}
+    assert {p["id"] for p in panels} == {1, 2, 3, 4}
     for panel in panels:
         uid = panel["datasource"]["uid"]
         endpoint = {"prom": "prom/api/v1/query", "loki": "loki/loki/api/v1/query_range"}[uid]
@@ -33,6 +33,9 @@ def main():
                         "failover | backup | probable | primary_admin_down",
                         "restored | primary | insufficient | aucune cause retenue"}
             assert any(expected <= lines for lines in phases.values()), "Incomplete run"
+        if panel["id"] == 4:
+            assert any("primary_admin_down" in line and " s" in line
+                       for row in rows for _, line in row["values"])
         print("PASS", panel["title"])
 
 

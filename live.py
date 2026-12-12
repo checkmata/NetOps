@@ -17,7 +17,7 @@ GATEWAY = "http://127.0.0.1:9091"
 
 def call(url, payload=None, method=None, content_type="application/json"):
     request = Request(url, data=payload, method=method, headers={"Content-Type": content_type})
-    with urlopen(request, timeout=5) as response:
+    with urlopen(request, timeout=20) as response:
         raw = response.read()
     return json.loads(raw) if raw else None
 
@@ -38,7 +38,7 @@ def from_services(event, run):
          method="PUT", content_type="text/plain")
     try:
         call(LOKI + "/loki/api/v1/push", json.dumps(stream).encode())
-        deadline = time.monotonic() + 25
+        deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
             end = int(time.time()) + 1
             prom = call(PROM + "/api/v1/query?" + urlencode({"query":"netops_admin_down_events{" + selector + "}"}))

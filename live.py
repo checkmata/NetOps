@@ -5,21 +5,34 @@ import sys
 import time
 import uuid
 from urllib.parse import urlencode
-from urllib.request import Request, urlopen
+from http.client import HTTPConnection
+from urllib.parse import urlsplit
 
 from monitoring import merge
 
 PROM = "http://127.0.0.1:9090"
 LOKI = "http://127.0.0.1:3100"
 GATEWAY = "http://127.0.0.1:9091"
-
+LOKI_PUSH = LOKI + "/loki/api/v1/push"
+API_ENDPOINTS = {8000: "http://127.0.0.1:8000/diagnose", 18080: "http://127.0.0.1:18080/diagnose"}
 
 
 def call(url, payload=None, method=None, content_type="application/json"):
-    request = Request(url, data=payload, method=method, headers={"Content-Type": content_type})
-    with urlopen(request, timeout=20) as response:
+    target = urlsplit(url)
+    if url not in API_ENDPOINTS.values() and not url.startswith((PROM + "/", LOKI + "/", GATEWAY + "/")):
+        raise ValueError("Unknown lab endpoint")
+    path = target.path + ("?" + target.query if target.query else "")
+    connection = HTTPConnection("127.0.0.1", target.port, timeout=20)
+    try:
+        connection.request(method or ("POST" if payload is not None else "GET"), path,
+                           body=payload, headers={"Content-Type": content_type})
+        response = connection.getresponse()
+        if not 200 <= response.status < 300:
+            raise RuntimeError(f"Local service returned HTTP {response.status}")
         raw = response.read()
-    return json.loads(raw) if raw else None
+        return json.loads(raw) if raw else None
+    finally:
+        connection.close()
 
 
 def from_services(event, run):
@@ -37,7 +50,7 @@ def from_services(event, run):
     call(group, f"# TYPE netops_admin_down_events gauge\nnetops_admin_down_events {count}\n".encode(),
          method="PUT", content_type="text/plain")
     try:
-        call(LOKI + "/loki/api/v1/push", json.dumps(stream).encode())
+        call(LOKI_PUSH, json.dumps(stream).encode())
         deadline = time.monotonic() + 60
         while time.monotonic() < deadline:
             end = int(time.time()) + 1
@@ -69,20 +82,20 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--services", action="store_true", help="Round-trip metrics and events through the local stack")
     parser.add_argument("--verify", action="store_true", help="Require the complete three-phase lab demonstration")
-    parser.add_argument("--api-port", type=int, default=8000, help="Local NetOps API port")
+    parser.add_argument("--api-port", type=int, choices=API_ENDPOINTS, default=8000, help="Local NetOps API port")
     args = parser.parse_args()
     run = uuid.uuid4().hex
     phases = []
     for line in sys.stdin:
         event = json.loads(line)
         snapshot = from_services(event, run) if args.services else event["snapshot"]
-        result = call(f"http://127.0.0.1:{args.api_port}/diagnose", json.dumps(snapshot).encode())
+        result = call(API_ENDPOINTS[args.api_port], json.dumps(snapshot).encode())
         if args.services:
             labels = {"device": snapshot["device"], "run": run, "phase": event["phase"], "source": "netops"}
             line = " | ".join([event["phase"], snapshot["state"]["route"], result["status"],
                                result["cause"] or "aucune cause retenue"])
             stream = {"stream": labels, "values": [[str(time.time_ns()), line]]}
-            call(LOKI + "/loki/api/v1/push", json.dumps({"streams": [stream]}).encode())
+            call(LOKI_PUSH, json.dumps({"streams": [stream]}).encode())
         print(json.dumps({"phase":event["phase"], "observed_at":event["timestamp"],
                           "snapshot":snapshot, "diagnosis":result}, ensure_ascii=True), flush=True)
         phases.append((event["phase"], result["cause"], event["timestamp"]))
@@ -92,7 +105,7 @@ def main():
     if summary and args.services:
         stream = {"stream": {"source": "recovery", "device": "hospital-edge", "run": run},
                   "values": [[str(time.time_ns()), json.dumps(summary)]]}
-        call(LOKI + "/loki/api/v1/push", json.dumps({"streams": [stream]}).encode())
+        call(LOKI_PUSH, json.dumps({"streams": [stream]}).encode())
 
 
 if __name__ == "__main__":

@@ -1,10 +1,34 @@
 """Observe one existing VitalStream hospital namespace (Linux, read-only)."""
 import argparse
 import json
+import stat
+from ipaddress import IPv4Network
 import re
 import subprocess
 import time
 from pathlib import Path
+
+
+IP = "/usr/sbin/ip"
+PREFIX = str(IPv4Network(Path(__file__).with_name("cloud-prefix.txt").read_text().strip()))
+
+
+def checked_namespace(value):
+    if not re.fullmatch(r"vs-h-[1-9]\d{0,9}", value, re.ASCII):
+        raise ValueError("Expected a VitalStream hospital namespace")
+    return f"vs-h-{int(value[5:])}"
+
+
+def checked_socket(value):
+    if not re.fullmatch(r"/tmp/tmp\.[A-Za-z0-9]{10}/hospital\.ctl", value):
+        raise ValueError("Unexpected BIRD socket path")
+    path = Path(value)
+    folder = path.parent.lstat()
+    if not stat.S_ISDIR(folder.st_mode) or folder.st_uid != 0 or folder.st_mode & 0o022:
+        raise ValueError("Unsafe BIRD directory")
+    if not stat.S_ISSOCK(path.lstat().st_mode):
+        raise ValueError("Expected a Unix socket")
+    return str(path)
 
 
 def output(*args):
@@ -12,18 +36,18 @@ def output(*args):
 
 
 def bird_socket(namespace):
-    for pid in output("/usr/sbin/ip", "netns", "pids", namespace).split():
+    for pid in output(IP, "netns", "pids", namespace).split():
         try:
             args = Path(f"/proc/{int(pid)}/cmdline").read_bytes().decode().split("\0")
-            if Path(args[0]).name == "bird" and "-s" in args:
-                return args[args.index("-s") + 1]
+            if Path(args[0]).name == "bird" and "-s" in args[:-1]:
+                return checked_socket(args[args.index("-s") + 1])
         except (FileNotFoundError, ProcessLookupError):
             continue
     return None
 
 
 def sample(namespace, control):
-    links = json.loads(output("/usr/sbin/ip", "-n", namespace, "-j", "link", "show", "dev", "primary"))
+    links = json.loads(output(IP, "-n", namespace, "-j", "link", "show", "dev", "primary"))
     protocols = output("/usr/sbin/birdc", "-r", "-s", control, "show", "protocols")
     peers = {}
     peer_lines = []
@@ -32,16 +56,24 @@ def sample(namespace, control):
         if len(fields) >= 5 and fields[0] in ("primary", "backup") and fields[1] == "BGP":
             peer_lines.append(line.strip())
             peers[fields[0]] = fields[5] if len(fields) > 5 else fields[3]
-    routes = json.loads(output("/usr/sbin/ip", "-n", namespace, "-j", "route", "show", "10.20.1.0/24"))
+    routes = json.loads(output(IP, "-n", namespace, "-j", "route", "show", PREFIX))
     return {"admin": "up" if "UP" in links[0]["flags"] else "down",
             "primary_bgp": peers.get("primary", "unknown"),
             "backup_bgp": peers.get("backup", "unknown"),
             "route": next((route["dev"] for route in routes if "dev" in route), "absent")}, peer_lines
 
 
+def reached_phase(phase, state):
+    if state["backup_bgp"] != "Established":
+        return False
+    if phase == "failover":
+        return state["admin"] == "down" and state["route"] == "backup"
+    return (state["admin"] == "up" and state["route"] == "primary"
+            and state["primary_bgp"] == "Established")
+
+
 def observe(namespace, timeout):
-    if not re.fullmatch(r"vs-h-[1-9][0-9]{0,9}", namespace):
-        raise ValueError("Expected a VitalStream hospital namespace")
+    namespace = checked_namespace(namespace)
     deadline = time.monotonic() + timeout
     control = None
     phase = "baseline"
@@ -61,11 +93,7 @@ def observe(namespace, timeout):
         if previous_admin == "up" and state["admin"] == "down":
             down_events += 1
         previous_admin = state["admin"]
-        healthy = (state["admin"] == "up" and state["route"] == "primary" and
-                   state["primary_bgp"] == state["backup_bgp"] == "Established")
-        backup = (state["admin"] == "down" and state["route"] == "backup" and
-                  state["backup_bgp"] == "Established")
-        if (phase == "baseline" and healthy) or (phase == "failover" and backup) or (phase == "restored" and healthy):
+        if reached_phase(phase, state):
             now = time.time()
             print(json.dumps({"phase":phase, "start":int(started), "timestamp":now, "namespace":namespace,
                               "snapshot":{"device":"hospital-edge", "state":state,

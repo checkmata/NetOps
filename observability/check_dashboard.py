@@ -9,6 +9,18 @@ def get(path):
         return json.load(response)
 
 
+def check_phases(rows):
+    phases = {}
+    for row in rows:
+        run = row["stream"]["run"]
+        for _, line in row["values"]:
+            phases.setdefault(run, set()).add(line)
+    expected = {"baseline | primary | insufficient | aucune cause retenue",
+                "failover | backup | probable | primary_admin_down",
+                "restored | primary | insufficient | aucune cause retenue"}
+    assert any(expected <= lines for lines in phases.values()), "Incomplete run"
+
+
 def main():
     panels = get("dashboards/uid/netops-live")["dashboard"]["panels"]
     assert {p["id"] for p in panels} == {1, 2, 3, 4}
@@ -24,15 +36,7 @@ def main():
         if uid == "prom":
             assert float(rows[0]["value"][1]) >= 1
         if panel["id"] == 2:
-            phases = {}
-            for row in rows:
-                run = row["stream"]["run"]
-                for _, line in row["values"]:
-                    phases.setdefault(run, set()).add(line)
-            expected = {"baseline | primary | insufficient | aucune cause retenue",
-                        "failover | backup | probable | primary_admin_down",
-                        "restored | primary | insufficient | aucune cause retenue"}
-            assert any(expected <= lines for lines in phases.values()), "Incomplete run"
+            check_phases(rows)
         if panel["id"] == 4:
             assert any("primary_admin_down" in line and " s" in line
                        for row in rows for _, line in row["values"])

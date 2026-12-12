@@ -12,7 +12,7 @@ from monitoring import merge
 PROM = "http://127.0.0.1:9090"
 LOKI = "http://127.0.0.1:3100"
 GATEWAY = "http://127.0.0.1:9091"
-API = "http://127.0.0.1:8000/diagnose"
+
 
 
 def call(url, payload=None, method=None, content_type="application/json"):
@@ -58,13 +58,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--services", action="store_true", help="Round-trip metrics and events through the local stack")
     parser.add_argument("--verify", action="store_true", help="Require the complete three-phase lab demonstration")
+    parser.add_argument("--api-port", type=int, default=8000, help="Local NetOps API port")
     args = parser.parse_args()
     run = uuid.uuid4().hex
     phases = []
     for line in sys.stdin:
         event = json.loads(line)
         snapshot = from_services(event, run) if args.services else event["snapshot"]
-        result = call(API, json.dumps(snapshot).encode())
+        result = call(f"http://127.0.0.1:{args.api_port}/diagnose", json.dumps(snapshot).encode())
         print(json.dumps({"phase":event["phase"], "observed_at":event["timestamp"],
                           "snapshot":snapshot, "diagnosis":result}, ensure_ascii=True), flush=True)
         phases.append((event["phase"], result["cause"]))

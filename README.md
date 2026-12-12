@@ -103,4 +103,6 @@ Le diagnostic concerne la désactivation administrative observée. Le scénario 
 
 ### Avec Prometheus et Loki
 
+Si le port 8000 est occupé, démarrer Uvicorn avec `--port 18080` et ajouter `--api-port 18080` à la commande `python live.py --verify`.
+
 Depuis le répertoire du projet, lancer `docker compose up -d` et attendre que Prometheus et Loki soient prêts. Ajouter `--services` à la commande `python live.py --verify`. Le client dépose la métrique dans Pushgateway, attend son ingestion dans Prometheus, envoie les événements BIRD à Loki, puis interroge les deux services avant d’appeler l’API NetOps. Chaque exécution et phase est isolée par ses labels. Les groupes temporaires sont supprimés de Pushgateway après lecture. Les ports des services sont liés à la boucle locale. Pour arrêter la pile, exécuter `docker compose down`.

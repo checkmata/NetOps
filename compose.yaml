@@ -1,0 +1,12 @@
+services:
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports: ["127.0.0.1:9090:9090"]
+    volumes: ["./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+  gateway:
+    image: prom/pushgateway:v1.11.1
+    ports: ["127.0.0.1:9091:9091"]
+  loki:
+    image: grafana/loki:3.5.0
+    ports: ["127.0.0.1:3100:3100"]
+    command: ["-config.file=/etc/loki/local-config.yaml"]

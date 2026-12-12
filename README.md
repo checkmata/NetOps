@@ -69,3 +69,38 @@ Le convertisseur accepte la réponse JSON d’une requête instantanée Promethe
 ~~~bash
 python monitoring.py edge1 1700000000 1700000060 prom.json loki.json state.json
 ~~~
+
+## V2 — Observer un basculement VitalStream en direct
+
+Le collecteur Linux lit le statut administratif de l’interface primaire, la route du préfixe distant et les deux sessions BGP via le socket de contrôle BIRD en mode lecture seule. Dès qu’il observe le passage du chemin primaire au secours, NetOps transmet le diagnostic à la sortie standard. Les journaux envoyés à Loki sont les lignes BIRD échantillonnées par le collecteur. Le compteur mesure les transitions administratives observées entre deux émissions. Les observations du même équipement ne constituent pas des preuves indépendantes.
+
+Dans un premier terminal, démarrer l’API comme indiqué plus haut. Dans un second, depuis NetOps avec le même environnement Python actif et une copie de VitalStream dans ../vitalstream, lancer ce test Linux :
+
+~~~bash
+set -o pipefail
+sudo bash lab/vitalstream.sh ../vitalstream | python live.py --verify
+~~~
+
+Sous Windows, le collecteur s’exécute dans WSL et le client appelle l’API Windows. Les dépendances du labo (BIRD 2, strongSwan, Mosquitto et les utilitaires réseau) sont décrites dans le [guide VitalStream](https://github.com/checkmata/VitalStream-GNS3-AWS).
+
+~~~powershell
+wsl -d Ubuntu-24.04 -u root -- bash lab/vitalstream.sh ../vitalstream | python live.py --verify
+~~~
+
+Le lanceur exécute le scénario de panne existant de VitalStream avec deux liaisons Ethernet virtuelles. Pour observer la topologie GNS3 elle-même, démarrer son lanceur habituel et, dès la création du fichier namespaces et avant la coupure, attacher le collecteur à cette exécution :
+
+~~~bash
+sudo python3 lab/observe.py --gns3-run /chemin/vers/VitalStream/evidence/gns3-ID | python live.py --verify
+~~~
+
+| Phase attendue | Observation | Diagnostic attendu |
+| --- | --- | --- |
+| baseline | Deux sessions établies, route primaire | Aucune cause étayée |
+| failover | Interface désactivée, route de secours et voisin de secours établi | primary_admin_down |
+| restored | Interface réactivée, sessions établies et retour au primaire | Aucune cause étayée |
+
+Le diagnostic concerne la désactivation administrative observée. Le scénario ne permet pas de conclure à une rupture de câble. Le collecteur échantillonne les états et expire si une phase obligatoire manque.
+
+### Avec Prometheus et Loki
+
+Depuis le répertoire du projet, lancer `docker compose up -d` et attendre que Prometheus et Loki soient prêts. Ajouter `--services` à la commande `python live.py --verify`. Le client dépose la métrique dans Pushgateway, attend son ingestion dans Prometheus, envoie les événements BIRD à Loki, puis interroge les deux services avant d’appeler l’API NetOps. Chaque exécution et phase est isolée par ses labels. Les groupes temporaires sont supprimés de Pushgateway après lecture. Les ports des services sont liés à la boucle locale. Pour arrêter la pile, exécuter `docker compose down`.

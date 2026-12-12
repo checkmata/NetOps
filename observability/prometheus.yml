@@ -1,0 +1,8 @@
+global:
+  scrape_interval: 1s
+  scrape_timeout: 900ms
+scrape_configs:
+  - job_name: netops
+    honor_labels: true
+    static_configs:
+      - targets: ["gateway:9091"]

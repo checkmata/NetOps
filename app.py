@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from pydantic import BaseModel, ConfigDict, Field
 
-app = FastAPI(title="NetOps", version="1.0")
+app = FastAPI(title="NetOps", version="2.0")
 BOOKS = json.loads(Path(__file__).with_name("runbooks.json").read_text(encoding="utf-8-sig"))
 
 

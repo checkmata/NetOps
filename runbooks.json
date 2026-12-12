@@ -63,5 +63,18 @@
       "fragmentation needed"
     ],
     "procedure": "Comparer la MTU des interfaces du trajet et les résultats de sondes de tailles différentes."
+  },
+  {
+    "id": "primary_admin_down",
+    "state": {
+      "admin": "down"
+    },
+    "minimum": {
+      "admin_down_events": 1
+    },
+    "phrases": [
+      "primary administratively down"
+    ],
+    "procedure": "Vérifier si la désactivation de l’interface primaire était planifiée. Contrôler le routage via le voisin de secours avant de demander le rétablissement."
   }
 ]

@@ -2,6 +2,7 @@
 import argparse
 import json
 import stat
+import tempfile
 from ipaddress import IPv4Network
 import re
 import subprocess
@@ -20,11 +21,14 @@ def checked_namespace(value):
 
 
 def checked_socket(value):
-    if not re.fullmatch(r"/tmp/tmp\.[A-Za-z0-9]{10}/hospital\.ctl", value):
-        raise ValueError("Unexpected BIRD socket path")
     path = Path(value)
+    root = Path(tempfile.gettempdir())
+    if path.parent.parent != root or path.name != "hospital.ctl":
+        raise ValueError("Unexpected BIRD socket location")
+    if not re.fullmatch(r"tmp\.[A-Za-z0-9]{10}", path.parent.name):
+        raise ValueError("Unexpected BIRD runtime name")
     folder = path.parent.lstat()
-    if not stat.S_ISDIR(folder.st_mode) or folder.st_uid != 0 or folder.st_mode & 0o022:
+    if not stat.S_ISDIR(folder.st_mode) or folder.st_uid != 0 or folder.st_mode & 0o077:
         raise ValueError("Unsafe BIRD directory")
     if not stat.S_ISSOCK(path.lstat().st_mode):
         raise ValueError("Expected a Unix socket")
@@ -72,24 +76,29 @@ def reached_phase(phase, state):
             and state["primary_bgp"] == "Established")
 
 
-def observe(namespace, timeout):
-    namespace = checked_namespace(namespace)
-    deadline = time.monotonic() + timeout
+def samples(namespace, deadline):
     control = None
-    phase = "baseline"
-    started = time.time()
-    previous_admin = None
-    down_events = 0
     while time.monotonic() < deadline:
         try:
             control = control or bird_socket(namespace)
             if not control:
                 time.sleep(.15)
                 continue
-            state, peer_lines = sample(namespace, control)
+            yield sample(namespace, control)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
             time.sleep(.15)
             continue
+        time.sleep(.15)
+
+
+def observe(namespace, timeout):
+    namespace = checked_namespace(namespace)
+    deadline = time.monotonic() + timeout
+    phase = "baseline"
+    started = time.time()
+    previous_admin = None
+    down_events = 0
+    for state, peer_lines in samples(namespace, deadline):
         if previous_admin == "up" and state["admin"] == "down":
             down_events += 1
         previous_admin = state["admin"]
@@ -103,7 +112,6 @@ def observe(namespace, timeout):
             if phase == "restored":
                 return
             phase = "failover" if phase == "baseline" else "restored"
-        time.sleep(.15)
     raise TimeoutError(f"Timed out waiting for {phase}")
 
 

@@ -1,4 +1,7 @@
 import unittest
+import stat
+from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from lab.observe import checked_namespace, checked_socket
@@ -16,6 +19,18 @@ class LabBoundaries(unittest.TestCase):
         for value in ["-h", "/tmp/other.ctl", "/tmp/tmp.1234567890/cloud.ctl"]:
             with self.assertRaises(ValueError):
                 checked_socket(value)
+
+    @patch("lab.observe.tempfile.gettempdir", return_value="/run")
+    @patch("lab.observe.Path.lstat")
+    def test_private_runtime(self, lstat, tempdir):
+        path = str(Path("/run/tmp.ABCDef1234/hospital.ctl"))
+        for owner, mode in [(1, 0o700), (0, 0o777), (0, 0o755)]:
+            lstat.return_value = SimpleNamespace(st_uid=owner, st_mode=stat.S_IFDIR | mode)
+            with self.assertRaises(ValueError):
+                checked_socket(path)
+        lstat.side_effect = [SimpleNamespace(st_uid=0, st_mode=stat.S_IFDIR | 0o700),
+                             SimpleNamespace(st_mode=stat.S_IFSOCK)]
+        self.assertEqual(checked_socket(path), path)
 
     @patch("live.HTTPConnection")
     def test_only_lab_services(self, connection):
